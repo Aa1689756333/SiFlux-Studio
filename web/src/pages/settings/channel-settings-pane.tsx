@@ -44,6 +44,9 @@ function isAbortError(error: unknown) {
     return candidate.name === "AbortError" || candidate.name === "CanceledError" || candidate.code === "ERR_CANCELED" || candidate.canceled === true;
 }
 
+// 目录超过这个时长就静默重拉，保证价格与模型不会长期过期。
+const RELAY_CATALOG_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
 export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRunningHub }: ChannelSettingsPaneProps) {
     const { message } = App.useApp();
     const config = useConfigStore((state) => state.config);
@@ -161,7 +164,9 @@ export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRun
         catalogSyncedRef.current = true;
         const relay = useConfigStore.getState().config.channels.find((item) => isBuiltinRelayChannel(item));
         if (!relay || !relay.modelsSynced) return;
-        if (relay.relayCatalog?.version === 4) return;
+        const catalog = relay.relayCatalog;
+        const fresh = catalog?.version === 5 && typeof catalog.fetchedAt === "number" && Date.now() - catalog.fetchedAt < RELAY_CATALOG_MAX_AGE_MS;
+        if (fresh) return;
         if (!channelHasGenerationCredential(relay) && !relay.apiKey?.trim()) return;
         void (async () => {
             try {
@@ -171,7 +176,7 @@ export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRun
                 const latest = useConfigStore.getState().config;
                 updateChannels(
                     latest.channels.map((item) => (item.id === relay.id
-                        ? { ...item, models, modelsSynced: true, relayCatalog: { version: 4, groups: catalog.groups, prices: catalog.prices, metas: catalog.metas } }
+                        ? { ...item, models, modelsSynced: true, relayCatalog: { version: 5, fetchedAt: Date.now(), groups: catalog.groups, prices: catalog.prices, metas: catalog.metas } }
                         : item)),
                     latest,
                 );
@@ -191,7 +196,7 @@ export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRun
         const request = requests.current.start(channel.id);
         try {
             // 内置服务由后端凭已保存的密钥直连服务端，避免浏览器跨域影响。
-            const relayCatalog = isBuiltinRelayChannel(channel) ? await fetchRelayModels(request.signal) : null;
+            const relayCatalog = isBuiltinRelayChannel(channel) ? await fetchRelayModels(true, request.signal) : null;
             const relayModels = relayCatalog ? relayCatalog.models.filter(Boolean) : null;
             const result = relayModels ? null : await fetchChannelModels(channel, true, request.signal);
             const fetchedModels = relayModels ?? result?.models ?? [];
@@ -210,7 +215,7 @@ export function ChannelSettingsPane({ onOpenDiagnostics, onOpenModels, onOpenRun
             updateChannels(
                 latestConfig.channels.map((item) => (item.id === channel.id
                     ? relayModels
-                        ? { ...item, models: relayModels, modelsSynced: true, relayCatalog: relayCatalog ? { version: 4, groups: relayCatalog.groups, prices: relayCatalog.prices, metas: relayCatalog.metas } : item.relayCatalog }
+                        ? { ...item, models: relayModels, modelsSynced: true, relayCatalog: relayCatalog ? { version: 5, fetchedAt: Date.now(), groups: relayCatalog.groups, prices: relayCatalog.prices, metas: relayCatalog.metas } : item.relayCatalog }
                         : { ...applyFetchedChannelModelCatalog(item, result!), modelsSynced: true }
                     : item)),
                 latestConfig,

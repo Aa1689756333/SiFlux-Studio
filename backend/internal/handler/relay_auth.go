@@ -233,6 +233,12 @@ func RegisterRelayRoutes(r gin.IRouter, svc *app.Service) {
 			failService(c, err)
 			return
 		}
+		// 目录与价格在短时内直接复用，避免每次进设置页都打一次上游。
+		cacheKey := state.AccessToken + "|" + state.APIKey
+		if cached := cachedRelayModels.get(cacheKey, c.Query("refresh") != ""); cached != nil {
+			ok(c, cached)
+			return
+		}
 		// 先取价格表（含全部分组），拿不到再退回当前分组的模型清单。
 		session := relayclient.Session{AccessToken: state.AccessToken, TokenType: state.TokenType, Cookie: state.Cookie}
 		priced, priceErr := client.Pricing(c.Request.Context(), session)
@@ -261,7 +267,9 @@ func RegisterRelayRoutes(r gin.IRouter, svc *app.Service) {
 				}
 			}
 			metas := client.ModelMetas(c.Request.Context(), session)
-			ok(c, gin.H{"models": names, "groups": groups, "prices": prices, "metas": metas, "source": "pricing"})
+			payload := gin.H{"models": names, "groups": groups, "prices": prices, "metas": metas, "source": "pricing"}
+			cachedRelayModels.put(cacheKey, payload)
+			ok(c, payload)
 			return
 		}
 		models, err := client.Models(c.Request.Context(), state.APIKey)
@@ -269,6 +277,7 @@ func RegisterRelayRoutes(r gin.IRouter, svc *app.Service) {
 			failRelay(c, err)
 			return
 		}
+		// 降级结果不写缓存，等登录态恢复后能自动换回完整目录。
 		ok(c, gin.H{"models": models, "source": "models"})
 	})
 	// relayKeys 列出每个分组保存的密钥，供详情面板查看与修改。
@@ -452,6 +461,7 @@ func completeRelaySignIn(c *gin.Context, svc *app.Service, client *relayclient.C
 		}
 	}
 
+	cachedRelayModels.reset()
 	revision, err := saveRelayAPIKey(c, svc, relayChannelState{
 		APIKey:       token.Key,
 		Models:       models,
@@ -605,6 +615,7 @@ type relayChannelState struct {
 
 // clearRelayConnection 清除内置渠道里保存的连接凭据。
 func clearRelayConnection(c *gin.Context, svc *app.Service) (int64, error) {
+	cachedRelayModels.reset()
 	providerConfig := requestProviderConfig(c, svc)
 	versioned, supportsVersioning := providerConfig.(VersionedProviderConfig)
 	if !supportsVersioning {

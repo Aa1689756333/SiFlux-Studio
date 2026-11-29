@@ -85,8 +85,8 @@ export type RelayModelCatalog = {
     source?: string;
 };
 
-export function fetchRelayModels(signal?: AbortSignal) {
-    return http.get<RelayModelCatalog>("/relay/models", { signal });
+export function fetchRelayModels(force = false, signal?: AbortSignal) {
+    return http.get<RelayModelCatalog>("/relay/models", { signal, params: force ? { refresh: 1 } : undefined });
 }
 
 /** 退出当前接入的账号，清除本地保存的凭据。 */
