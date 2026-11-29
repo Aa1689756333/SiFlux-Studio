@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, LayoutGrid } from "lucide-react";
 import { AlertCircle, Clock3, Download, FileText, Image as ImageIcon, LoaderCircle, RefreshCw, Square } from "lucide-react";
 
 import { GenerationFailureNotice } from "@/components/generation/generation-failure-notice";
 import { generationDeliveryProgressView, generationTaskFetchingResult } from "@/lib/generation-delivery-progress";
 import { explainGenerationError } from "@/lib/generation-error";
 import { activeNodeGenerationEntry, switchNodeGenerationEntry } from "@/lib/canvas/canvas-node-generation-stack";
+import { CanvasGenerationWorkbench } from "./canvas-generation-workbench";
 import { formatGenerationElapsed, generationProgressDisplay, generationTaskShowsProgress, isGenerationTaskSubmissionUncertain, trackGenerationProgressChange, type GenerationProgressRecord } from "@/lib/generation-task-display";
 import { canvasRichTextHTML } from "@/lib/canvas/canvas-rich-text";
 import { fitNodeSize } from "@/lib/canvas/canvas-node-size";
@@ -334,6 +335,15 @@ function ImageContent({ node, theme, scale = 1, isBatchRoot, batchCount, batchPr
     const historyIndex = typeof node.metadata?.generationHistoryIndex === "number" ? node.metadata.generationHistoryIndex : history.length - 1;
     const activeEntry = activeNodeGenerationEntry(node.metadata);
     const canSwitchHistory = history.length > 1;
+    const [workbenchOpen, setWorkbenchOpen] = useState(false);
+    const useHistoryEntry = (index: number) => {
+        const entry = history[index];
+        if (!entry) return;
+        updateMediaNode?.(node.id, (current) => ({
+            ...current,
+            metadata: { ...current.metadata, generationHistoryIndex: index, content: entry.content, storageKey: entry.storageKey, assetId: entry.assetId },
+        }));
+    };
     const shiftHistory = (delta: number) => {
         const patch = switchNodeGenerationEntry(node.metadata, delta);
         if (!patch) return;
@@ -399,11 +409,15 @@ function ImageContent({ node, theme, scale = 1, isBatchRoot, batchCount, batchPr
                     <button type="button" aria-label="下一张结果" title="下一张结果" disabled={historyIndex >= history.length - 1} onClick={() => shiftHistory(1)} className="canvas-node-generation-stack-button">
                         <ChevronRight className="size-3.5" aria-hidden />
                     </button>
+                    <button type="button" aria-label="查看全部生成结果" title="查看全部生成结果" onClick={() => setWorkbenchOpen(true)} className="canvas-node-generation-stack-button">
+                        <LayoutGrid className="size-3.5" aria-hidden />
+                    </button>
                     {activeEntry?.model || activeEntry?.size ? (
                         <span className="canvas-node-generation-stack-info">{[activeEntry?.model, activeEntry?.size, activeEntry?.quality].filter(Boolean).join(" · ")}</span>
                     ) : null}
                 </div>
             ) : null}
+            <CanvasGenerationWorkbench node={node} open={workbenchOpen} onClose={() => setWorkbenchOpen(false)} onUse={(index) => { useHistoryEntry(index); setWorkbenchOpen(false); }} />
         </BatchFrame>
     );
 }
