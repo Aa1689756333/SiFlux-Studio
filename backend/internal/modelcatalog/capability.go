@@ -76,6 +76,12 @@ func DefaultImageCapabilityConfig(protocol string, modelName string) *ImageCapab
 		OutputFormat:          ParameterSupport{Supported: true},
 		MaxOutputs:            15,
 	}
+	if isExtendedGPTImageModel(protocol, modelName) {
+		image.Quality.Values = append([]string{}, extendedGPTImageQualities...)
+	}
+	if isExtendedGPTImageModel(protocol, modelName) {
+		image.Quality.Values = append([]string{}, extendedGPTImageQualities...)
+	}
 	switch model.ChannelInterfaceType(protocol) {
 	case model.ChannelInterfaceGrokImage:
 		image.References.MaxImages = 1
@@ -678,12 +684,42 @@ func validateVideoDuration(value VideoDurationConfig) error {
 	return nil
 }
 
-// applyModelSpecificImageCapability is retained as a narrow normalization hook
-// for provider-specific image validation. The stored capability profile is
-// already normalized when the channel model is saved, so no second override is
-// needed here.
-func applyModelSpecificImageCapability(profile *ImageCapabilityConfig, _ string, _ string, _ string) *ImageCapabilityConfig {
-	return profile
+// extendedGPTImageQualities 是 gpt-image 2.5/2.6 家族可选的画质档位。
+var extendedGPTImageQualities = []string{"auto", "low", "medium", "high", "xhigh", "max"}
+
+// isExtendedGPTImageModel 识别 gpt-image 2.5/2.6 家族。
+// 中转站的模型名可能带倍率前缀（如 0.03r-gpt-image-2.5-flare），因此用包含匹配。
+func isExtendedGPTImageModel(protocol, modelName string) bool {
+	if !strings.EqualFold(strings.TrimSpace(protocol), "openai-image") {
+		return false
+	}
+	name := strings.ToLower(strings.TrimSpace(modelName))
+	for _, base := range []string{"gpt-image-2.5", "gpt-image-2.6"} {
+		if !strings.Contains(name, base) {
+			continue
+		}
+		suffix := name[strings.Index(name, base)+len(base):]
+		if suffix == "" || suffix == "-flare" || suffix == "-sunburst" {
+			return true
+		}
+	}
+	return false
+}
+
+// applyModelSpecificImageCapability 为扩展画质模型补齐高档位，保留其余限制。
+func applyModelSpecificImageCapability(profile *ImageCapabilityConfig, protocol, modelName, _ string) *ImageCapabilityConfig {
+	if profile == nil || !isExtendedGPTImageModel(protocol, modelName) || !profile.Quality.Supported {
+		return profile
+	}
+	patched := *profile
+	values := append([]string{}, profile.Quality.Values...)
+	for _, value := range extendedGPTImageQualities {
+		if !containsCapabilityString(values, value) {
+			values = append(values, value)
+		}
+	}
+	patched.Quality.Values = values
+	return &patched
 }
 
 // applyFixedVideoResolution 让单档位 SKU 的预扣、恢复和上游请求保持同一分辨率。

@@ -8,6 +8,44 @@ import (
 	"infinite-canvas/backend/internal/model"
 )
 
+func TestExtendedGPTImageQualityTiers(t *testing.T) {
+	extended := []string{
+		"gpt-image-2.5-flare",
+		"gpt-image-2.6-sunburst",
+		"0.03r-gpt-image-2.5-sunburst",
+		"official-gpt-image-2.6-flare",
+	}
+	for _, name := range extended {
+		profile := DefaultImageCapabilityConfig("openai-image", name)
+		if !containsCapabilityString(profile.Quality.Values, "xhigh") || !containsCapabilityString(profile.Quality.Values, "max") {
+			t.Fatalf("%s should expose xhigh/max, got %v", name, profile.Quality.Values)
+		}
+	}
+
+	for _, name := range []string{"gpt-image-1", "gpt-image-2", "seedream-4", "gpt-image-2.6-flare-x"} {
+		profile := DefaultImageCapabilityConfig("openai-image", name)
+		if containsCapabilityString(profile.Quality.Values, "xhigh") {
+			t.Fatalf("%s must not expose extended tiers, got %v", name, profile.Quality.Values)
+		}
+	}
+}
+
+func TestExtendedGPTImageCapabilityHookKeepsOtherLimits(t *testing.T) {
+	stored := &ImageCapabilityConfig{
+		Quality:    ImageQualityConfig{Supported: true, Values: []string{"auto", "low", "medium", "high"}, Default: "low"},
+		MaxOutputs: 1,
+	}
+	patched := applyModelSpecificImageCapability(stored, "openai-image", "0.5r-gpt-image-2.6-sunburst", "")
+	if !containsCapabilityString(patched.Quality.Values, "max") || patched.Quality.Default != "low" || patched.MaxOutputs != 1 {
+		t.Fatalf("stored limits must survive the upgrade, got %#v", patched)
+	}
+	if containsCapabilityString(stored.Quality.Values, "max") {
+		t.Fatal("stored profile must not be mutated in place")
+	}
+	if other := applyModelSpecificImageCapability(stored, "openai-image", "gpt-image-2", ""); containsCapabilityString(other.Quality.Values, "max") {
+		t.Fatal("non-extended models must keep the original tiers")
+	}
+}
 func TestNormalizeCustomImageModelWithoutGuessedLimits(t *testing.T) {
 	input := &ModelCapabilityConfig{Version: 1, Image: DefaultImageCapabilityConfig("openai-image", "my-custom-doodle")}
 	normalized, err := NormalizeModelCapabilityConfigForModel("image", "openai-image", "my-custom-doodle", input)

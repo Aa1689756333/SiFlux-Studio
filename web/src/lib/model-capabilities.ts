@@ -132,6 +132,20 @@ const defaultImageSizes = [
     "2160x3840",
 ];
 
+/** gpt-image 2.5/2.6 家族的可选画质档位。 */
+const extendedGPTImageQualities = ["auto", "low", "medium", "high", "xhigh", "max"];
+
+/** 中转站模型名可能带倍率前缀（如 0.03r-gpt-image-2.5-flare），因此用包含匹配。 */
+function isExtendedGPTImageModel(protocol: ModelProtocol | undefined, model: string): boolean {
+    if (protocol !== "openai-image") return false;
+    const name = model.trim().toLowerCase();
+    return ["gpt-image-2.5", "gpt-image-2.6"].some((base) => {
+        const index = name.indexOf(base);
+        if (index < 0) return false;
+        const suffix = name.slice(index + base.length);
+        return suffix === "" || suffix === "-flare" || suffix === "-sunburst";
+    });
+}
 export function defaultImageCapabilityConfig(protocol?: ModelProtocol, model = ""): ImageCapabilityConfig {
     const image: ImageCapabilityConfig = {
         references: { promptMaxChars: 32000, maxImages: 16, maxImageBytes: 30 * 1024 * 1024, maskSupported: true },
@@ -142,6 +156,10 @@ export function defaultImageCapabilityConfig(protocol?: ModelProtocol, model = "
         outputFormat: { supported: true },
         maxOutputs: 15,
     };
+    // gpt-image 2.5/2.6 家族额外支持 xhigh / max 画质档位。
+    if (isExtendedGPTImageModel(protocol, model)) {
+        image.quality.values = [...extendedGPTImageQualities];
+    }
     const contract = protocol === "openai-image" ? beefAPIImageContract(model) : undefined;
     if (contract) {
         return {
