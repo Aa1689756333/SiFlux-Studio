@@ -342,6 +342,15 @@ func (e *Engine) DownloadUpdate(ctx context.Context) (UpdateState, error) {
 	return e.snapshot(), nil
 }
 
+// targetVersion 返回本次要安装的版本号，供更新助手同步系统显示的版本。
+func (e *Engine) targetVersion() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.verified == nil {
+		return ""
+	}
+	return e.verified.payload.Version
+}
 func (e *Engine) InstallUpdate(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()

@@ -19,6 +19,7 @@ const helperRequestSchema = 1
 
 type HelperRequest struct {
 	DataDir        string `json:"dataDir,omitempty"`
+	TargetVersion  string `json:"targetVersion,omitempty"`
 	Schema         int    `json:"schema"`
 	ParentPID      int    `json:"parentPid"`
 	Platform       string `json:"platform"`
@@ -152,6 +153,12 @@ func RunHelperRequest(req HelperRequest) error {
 		}
 		return err
 	}
+	// 更新完成后同步系统里显示的版本号，避免「应用和功能」停在上一个版本。
+	if strings.HasPrefix(req.Platform, "windows") {
+		if version := normalizeWindowsDisplayVersion(req.TargetVersion); version != "" {
+			_ = syncWindowsUninstallRegistryVersion(filepath.Dir(req.TargetPath), version)
+		}
+	}
 	result.Launched = true
 	result.Status = "launched"
 	result.Phase = "done"
@@ -277,6 +284,7 @@ func (e *Engine) prepareAndStartHelper(ctx context.Context, staged *stagedUpdate
 		BackupPath:     filepath.Join(workDir, "backup"),
 		PreparedPath:   filepath.Join(workDir, "prepared"),
 		ResultPath:     filepath.Join(workDir, "result.json"),
+		TargetVersion:  e.targetVersion(),
 		WaitTimeoutSec: 120,
 	}
 	if e.helper != nil {
