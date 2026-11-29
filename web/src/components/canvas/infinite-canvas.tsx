@@ -7,6 +7,7 @@ import { applyCanvasLiveViewport, subscribeCanvasViewportPreview } from "@/lib/c
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 import type { ViewportTransform } from "@/types/canvas";
 import { canvasWheelIntent } from "@/lib/canvas/canvas-wheel";
+import { readCanvasWheelMode, subscribeCanvasWheelMode, type CanvasWheelMode } from "@/lib/canvas/canvas-wheel-preference";
 
 type InfiniteCanvasProps = {
     interactive?: boolean;
@@ -69,6 +70,8 @@ export function InfiniteCanvas({ interactive = true, containerRef, viewport, app
     const pinchStateRef = useRef<PinchState>({ active: false, pointerIds: [-1, -1], initialDistance: 1, worldX: 0, worldY: 0, initialScale: viewport.k });
     const spacePressedRef = useRef(false);
     const wheelGestureRef = useRef<{ intent: "pan" | "zoom"; at: number; modifiers: number } | null>(null);
+    const wheelModeRef = useRef<CanvasWheelMode>(readCanvasWheelMode());
+    useEffect(() => subscribeCanvasWheelMode((mode) => { wheelModeRef.current = mode; }), []);
     const [isSpacePressed, setIsSpacePressed] = useState(false);
     const [isPanning, setIsPanning] = useState(false);
 
@@ -203,7 +206,7 @@ export function InfiniteCanvas({ interactive = true, containerRef, viewport, app
             const now = performance.now();
             const modifiers = Number(isPinchZoom) * 2 + Number(event.shiftKey);
             const previous = wheelGestureRef.current?.modifiers === modifiers ? wheelGestureRef.current : null;
-            const intent = canvasWheelIntent(event, previous, now);
+            const intent = canvasWheelIntent(event, previous, now, wheelModeRef.current);
             wheelGestureRef.current = { intent, at: now, modifiers };
             const looksLikeTrackpadPan = intent === "pan";
 

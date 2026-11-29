@@ -15,3 +15,11 @@ test("连续手势保持动作，触控板小幅滚动和水平滚动仍平移",
     expect(canvasWheelIntent(wheel(2, { ctrlKey: true }), { intent: "pan", at: 0 }, 50)).toBe("zoom");
     expect(canvasWheelIntent(wheel(120), { intent: "pan", at: 0 }, 250)).toBe("zoom");
 });
+
+test("explicit wheel mode overrides the heuristic", () => {
+    const wheel = { deltaX: 0, deltaY: 100, deltaMode: 0, ctrlKey: false, metaKey: false, shiftKey: false };
+    expect(canvasWheelIntent(wheel, null, 0, "zoom")).toBe("zoom");
+    expect(canvasWheelIntent({ ...wheel, deltaY: 12 }, null, 0, "pan")).toBe("pan");
+    // Ctrl/Meta 是触控板捏合，任何模式都要缩放。
+    expect(canvasWheelIntent({ ...wheel, ctrlKey: true }, null, 0, "pan")).toBe("zoom");
+});

@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 import { canvasThemes } from "@/lib/canvas-theme";
+import { CANVAS_WHEEL_MODE_OPTIONS, publishCanvasWheelMode, readCanvasWheelMode, type CanvasWheelMode } from "@/lib/canvas/canvas-wheel-preference";
 import { defaultToolbarPrefs, getToolbarTools, persistToolbarPrefs, readToolbarPrefs, type ToolbarId, type ToolbarPrefs, type ToolContext, type ToolDefinition } from "@/lib/canvas/tool-registry";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 
@@ -45,6 +46,8 @@ export function ToolbarSettingsModal({ open, onClose, toolbar }: ToolbarSettings
     const dragTargetIdRef = useRef<string | null>(null);
     const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
     const visibleCount = items.filter((item) => item.visible).length;
+    const [wheelMode, setWheelMode] = useState<CanvasWheelMode>(() => readCanvasWheelMode());
+    useEffect(() => { if (open) setWheelMode(readCanvasWheelMode()); }, [open]);
 
     // 当 modal 打开或 toolbar 变化时，加载工具列表与偏好
     useEffect(() => {
@@ -184,6 +187,30 @@ export function ToolbarSettingsModal({ open, onClose, toolbar }: ToolbarSettings
                         onDragEnd={handleDragEnd}
                     />
                 ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-5 pt-3">
+                <div className="min-w-0">
+                    <div className="text-[var(--fs-caption)] font-medium" style={{ color: theme.node.text }}>滚轮行为</div>
+                    <div className="mt-1 text-[var(--fs-tiny)]" style={{ color: theme.node.muted }}>{CANVAS_WHEEL_MODE_OPTIONS.find((option) => option.value === wheelMode)?.hint}</div>
+                </div>
+                <div className="flex items-center gap-1" role="group" aria-label="画布滚轮行为">
+                    {CANVAS_WHEEL_MODE_OPTIONS.map((option) => (
+                        <button
+                            key={option.value}
+                            type="button"
+                            aria-pressed={wheelMode === option.value}
+                            onClick={() => { setWheelMode(option.value); publishCanvasWheelMode(option.value); }}
+                            className="inline-flex h-7 items-center rounded-[var(--dock-item-radius)] px-2.5 text-[var(--fs-tiny)] font-medium outline-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
+                            style={{
+                                color: wheelMode === option.value ? theme.accent.primary : theme.node.muted,
+                                background: wheelMode === option.value ? theme.accent.primary + "1a" : "transparent",
+                                outlineColor: theme.accent.primary,
+                            }}
+                        >
+                            {option.label}
+                        </button>
+                    ))}
+                </div>
             </div>
         </Modal>
     );

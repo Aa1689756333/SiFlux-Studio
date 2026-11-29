@@ -1,7 +1,16 @@
+﻿import type { CanvasWheelMode } from "./canvas-wheel-preference";
+
 type WheelInput = Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey" | "metaKey" | "shiftKey">;
 
-export function canvasWheelIntent(event: WheelInput, previous: { intent: "pan" | "zoom"; at: number } | null, now: number): "pan" | "zoom" {
+export function canvasWheelIntent(
+    event: WheelInput,
+    previous: { intent: "pan" | "zoom"; at: number } | null,
+    now: number,
+    mode: CanvasWheelMode = "auto",
+): "pan" | "zoom" {
     if (event.ctrlKey || event.metaKey) return "zoom";
+    if (mode === "zoom") return "zoom";
+    if (mode === "pan") return "pan";
     if (event.shiftKey || Math.abs(event.deltaX) > 0) return "pan";
     if (previous && now - previous.at < 200) return previous.intent;
     const magnitude = Math.abs(event.deltaY);
