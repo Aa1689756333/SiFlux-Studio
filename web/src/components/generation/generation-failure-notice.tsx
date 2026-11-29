@@ -22,6 +22,14 @@ export function GenerationFailureNotice({ explanation, context, compact, onRetry
     const diagnostics = formatGenerationDiagnostics(explanation, context);
     const showRetry = Boolean(onRetry) && !explanation.blockAutomaticRetry && !retryDisabled;
     const exportTaskId = taskId || context?.taskId;
+    // 上游原始原因（已脱敏）与归类文案不同时补一行，方便用户判断该改什么。
+    const upstreamDetail = (() => {
+        const detail = (explanation.summary || "").trim();
+        if (!detail) return "";
+        if (detail === (explanation.reason || "").trim()) return "";
+        if (detail.length > 240) return `${detail.slice(0, 240)}…`;
+        return detail;
+    })();
     const copyDiagnostics = async () => {
         try {
             if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
@@ -41,6 +49,7 @@ export function GenerationFailureNotice({ explanation, context, compact, onRetry
         <div className={`generation-failure-notice${compact ? " is-compact" : ""}`}>
             <p className="generation-failure-reason">{explanation.reason}</p>
             {explanation.action ? <p className="generation-failure-action">{explanation.action}</p> : null}
+            {upstreamDetail ? <p className="generation-failure-detail">{upstreamDetail}</p> : null}
             <div className="generation-failure-actions">
                 {onOpenDetails ? (
                     <button
