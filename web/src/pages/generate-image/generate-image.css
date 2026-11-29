@@ -215,13 +215,7 @@
     font: inherit;
     outline: none;
 }
-.siflux-image-gen-cost {
-    margin-left: auto;
-    font-size: var(--fs-tiny, 11px);
-    font-variant-numeric: tabular-nums;
-    color: color-mix(in srgb, currentColor 55%, transparent);
-    white-space: nowrap;
-}.siflux-image-gen-toolbar {
+.siflux-image-gen-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

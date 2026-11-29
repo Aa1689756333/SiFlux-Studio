@@ -7,7 +7,6 @@ import { CachedResourceImage } from "@/components/cached-resource-image";
 import { GenerationFailureNotice } from "@/components/generation/generation-failure-notice";
 import { ImageSizePicker } from "@/components/image-size-picker";
 import { ModelPicker } from "@/components/model-picker";
-import { GenerationCostBadge } from "@/components/generation/generation-cost-badge";
 import { WorkspacePage } from "@/components/layout/workspace-page";
 import { canvasImageReferenceLimitError } from "@/lib/canvas/canvas-project-generation";
 import { generationDeliveryProgressView } from "@/lib/generation-delivery-progress";
@@ -372,7 +371,6 @@ export default function GenerateImagePage() {
                         >
                             <button type="button" className="siflux-image-gen-action"><SlidersHorizontal size={14} />{ratio}{imageProfile.maxOutputs > 1 ? ` · ${count} 张` : ""}</button>
                         </Popover>
-                        <GenerationCostBadge config={config} model={model} count={Number(count) || 1} />
                         {live ? (
                             <button type="button" className="siflux-image-gen-action is-primary" onClick={() => activeJob && stopStandaloneImageJob(activeJob.id)}>取消等待</button>
                         ) : (
