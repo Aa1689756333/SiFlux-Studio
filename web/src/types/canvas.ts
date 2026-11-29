@@ -1,4 +1,4 @@
-﻿import type { CanvasColorGrade } from "@/lib/canvas/canvas-color-grade";
+import type { CanvasColorGrade } from "@/lib/canvas/canvas-color-grade";
 import type { AssetCategory } from "@/lib/asset-category";
 import type { PortraitTextureSettings } from "@/lib/canvas/canvas-portrait-texture";
 import type { StyleExecutionPlan } from "@/lib/canvas/style-profile";
@@ -271,6 +271,20 @@ export type CanvasNodeMetadata = {
     /** Whether the video file contains an audio track when this is known. */
     hasAudio?: boolean;
     assetId?: string;
+    /** 同一节点的历史生成结果，用于回看对比；最后一项通常是最近一次。 */
+    generationHistory?: Array<{
+        storageKey?: string;
+        content?: string;
+        assetId?: string;
+        prompt?: string;
+        model?: string;
+        size?: string;
+        quality?: string;
+        createdAtMs: number;
+        taskId?: string;
+    }>;
+    /** 当前展示的历史项下标。 */
+    generationHistoryIndex?: number;
     assetTags?: string[];
     assetCategory?: AssetCategory;
     workflowKind?: CanvasWorkflowKind;

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AlertCircle, Clock3, Download, FileText, Image as ImageIcon, LoaderCircle, RefreshCw, Square } from "lucide-react";
 
 import { GenerationFailureNotice } from "@/components/generation/generation-failure-notice";
 import { generationDeliveryProgressView, generationTaskFetchingResult } from "@/lib/generation-delivery-progress";
 import { explainGenerationError } from "@/lib/generation-error";
+import { activeNodeGenerationEntry, switchNodeGenerationEntry } from "@/lib/canvas/canvas-node-generation-stack";
 import { formatGenerationElapsed, generationProgressDisplay, generationTaskShowsProgress, isGenerationTaskSubmissionUncertain, trackGenerationProgressChange, type GenerationProgressRecord } from "@/lib/generation-task-display";
 import { canvasRichTextHTML } from "@/lib/canvas/canvas-rich-text";
 import { fitNodeSize } from "@/lib/canvas/canvas-node-size";
@@ -328,6 +330,15 @@ function ImageContent({ node, theme, scale = 1, isBatchRoot, batchCount, batchPr
     const { updateMediaNode } = useCanvasNodeActions();
     const measuredSizeRef = useRef<{ width: number; height: number } | null>(null);
     const compactStatus = node.width * scale < 140 || node.height * scale < 80;
+    const history = Array.isArray(node.metadata?.generationHistory) ? node.metadata.generationHistory : [];
+    const historyIndex = typeof node.metadata?.generationHistoryIndex === "number" ? node.metadata.generationHistoryIndex : history.length - 1;
+    const activeEntry = activeNodeGenerationEntry(node.metadata);
+    const canSwitchHistory = history.length > 1;
+    const shiftHistory = (delta: number) => {
+        const patch = switchNodeGenerationEntry(node.metadata, delta);
+        if (!patch) return;
+        updateMediaNode?.(node.id, (current) => ({ ...current, metadata: { ...current.metadata, ...patch } }));
+    };
 
     /**
      * 让节点跟随图片真实比例。
@@ -379,6 +390,20 @@ function ImageContent({ node, theme, scale = 1, isBatchRoot, batchCount, batchPr
                     </div>
                 ) : url ? <img src={url} alt={node.title} loading="lazy" decoding="async" draggable={false} onDragStart={(event) => event.preventDefault()} onError={fail} onLoad={(event) => fitToImage(event.currentTarget)} className={`pointer-events-none block h-full w-full select-none ${node.metadata?.freeResize ? "object-fill" : "object-contain"}`} /> : <div role="status" aria-label="正在加载图片" className="grid size-full place-items-center" style={{ background: theme.node.fill, color: theme.node.muted }}><span style={{ transform: "scale(var(--canvas-live-inverse-scale, 1))" }}>{loading ? <LoaderCircle className="size-5 animate-spin" /> : <ImageIcon className="size-5" />}</span></div>}
             </div>
+            {canSwitchHistory ? (
+                <div className="canvas-node-generation-stack" data-canvas-no-zoom onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+                    <button type="button" aria-label="上一张结果" title="上一张结果" disabled={historyIndex <= 0} onClick={() => shiftHistory(-1)} className="canvas-node-generation-stack-button">
+                        <ChevronLeft className="size-3.5" aria-hidden />
+                    </button>
+                    <span className="canvas-node-generation-stack-count" aria-live="polite">{historyIndex + 1}/{history.length}</span>
+                    <button type="button" aria-label="下一张结果" title="下一张结果" disabled={historyIndex >= history.length - 1} onClick={() => shiftHistory(1)} className="canvas-node-generation-stack-button">
+                        <ChevronRight className="size-3.5" aria-hidden />
+                    </button>
+                    {activeEntry?.model || activeEntry?.size ? (
+                        <span className="canvas-node-generation-stack-info">{[activeEntry?.model, activeEntry?.size, activeEntry?.quality].filter(Boolean).join(" · ")}</span>
+                    ) : null}
+                </div>
+            ) : null}
         </BatchFrame>
     );
 }

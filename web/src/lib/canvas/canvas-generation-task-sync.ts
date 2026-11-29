@@ -1,6 +1,7 @@
 import { NODE_DEFAULT_SIZE } from "@/constant/canvas";
 import { fitNodeSize, nodeSizeFromRatio } from "@/lib/canvas/canvas-node-size";
 import { compositeEmotionImage } from "@/lib/canvas/canvas-emotion";
+import { appendNodeGenerationEntry } from "@/lib/canvas/canvas-node-generation-stack";
 import { parseBackendGenerationResult } from "@/services/api/generation-task";
 import type { GenerationTask, GenerationTaskOutput } from "@/services/api/task-center";
 import { resolveImageUrl, uploadImage, type UploadedImage } from "@/services/image-storage";
@@ -127,13 +128,26 @@ export async function buildGenerationTaskNodeResult(node: CanvasNodeData, task: 
         const normalizedImage = resultWidth === uploaded.width && resultHeight === uploaded.height ? uploaded : { ...uploaded, width: resultWidth, height: resultHeight };
         const imageSize =
             node.metadata?.generationType === "edit" && !requestedImageSize ? { width: node.width || imageConfig.width, height: node.height || imageConfig.height } : fitNodeSize(resultWidth, resultHeight, imageSizeBounds.width, imageSizeBounds.height);
+        const metadata = applyGeneratedMediaResultMetadata(node, imageMetadata(normalizedImage), { prompt, ...completedTaskMetadata(task) });
+        // 同一节点保留多次结果，支持叠卡回看。
+        const stack = appendNodeGenerationEntry(metadata, {
+            storageKey: normalizedImage.storageKey,
+            content: normalizedImage.url,
+            assetId: metadata.assetId,
+            prompt,
+            model: node.metadata?.model,
+            size: node.metadata?.size,
+            quality: node.metadata?.quality,
+            createdAtMs: Date.now(),
+            taskId: task.id,
+        });
         return {
             ...node,
             type: CanvasNodeType.Image,
             width: imageSize.width,
             height: imageSize.height,
             position: { x: node.position.x + node.width / 2 - imageSize.width / 2, y: node.position.y + node.height / 2 - imageSize.height / 2 },
-            metadata: applyGeneratedMediaResultMetadata(node, imageMetadata(normalizedImage), { prompt, ...completedTaskMetadata(task) }),
+            metadata: { ...metadata, ...stack },
         };
     }
 

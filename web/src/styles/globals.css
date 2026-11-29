@@ -20898,3 +20898,45 @@ main[data-libtv-readonly-dense="true"] .canvas-floating-dock {
     overflow: visible !important;
     line-height: 1.5 !important;
 }
+
+/* 画布节点内的生成结果栈：切换同一节点的历史结果。 */
+.canvas-node-generation-stack {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    display: flex;
+    max-width: calc(100% - 16px);
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--background) 78%, transparent);
+    padding: 2px 4px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+    transform: translateX(-50%) scale(var(--canvas-live-inverse-scale, 1));
+    transform-origin: center bottom;
+}
+.canvas-node-generation-stack-button {
+    display: inline-flex;
+    height: 22px;
+    width: 22px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.canvas-node-generation-stack-button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 12%, transparent); }
+.canvas-node-generation-stack-button:disabled { opacity: 0.35; cursor: default; }
+.canvas-node-generation-stack-count { padding: 0 2px; font-size: var(--fs-tiny); font-variant-numeric: tabular-nums; }
+.canvas-node-generation-stack-info {
+    max-width: 160px;
+    overflow: hidden;
+    padding-right: 4px;
+    color: color-mix(in srgb, currentColor 55%, transparent);
+    font-size: var(--fs-tiny);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
